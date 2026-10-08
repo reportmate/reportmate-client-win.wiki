@@ -15,8 +15,10 @@ Recent data collection detected, skipping collection (use --force to override)
 
 A `run` with no module filter compares `LastRunTime` in
 `HKLM\SOFTWARE\ReportMate` against `MaxDataAgeMinutes` (default 30) and exits
-early if the last run was recent. Use `--force`, or raise the interval. Note
-that `--run-module` and `--run-modules` bypass this check entirely.
+early if the last run was recent. Use `--force`, or lower `MaxDataAgeMinutes`.
+`--run-module` and `--run-modules` bypass this check entirely. A run started
+from the app's Run tab with every module selected is a full run, so it is
+subject to the check; deselect one module, or run `--force` from a shell.
 
 ## No valid serial number
 
@@ -28,10 +30,11 @@ Device registration requires a valid hardware serial number. Hostname is NOT per
 or, from the inventory module, an `InvalidOperationException` saying the device
 requires a valid BIOS/chassis serial.
 
-The agent will not fall back to the hostname. It rejects the common SMBIOS
-placeholders — `0`, `System Serial Number`, `To be filled by O.E.M.`,
-`Default string`, and anything beginning `00000000`. Confirm what the firmware
-actually reports:
+The agent will not fall back to the hostname. It tries osquery first, then the
+WMI BIOS and enclosure serials, and rejects the common SMBIOS placeholders:
+`0`, `System Serial Number`, `To be filled by O.E.M.`, `Default string`,
+`None`, `Not Specified`, and anything beginning `00000000`. Confirm what the
+firmware actually reports:
 
 ```powershell
 Get-CimInstance Win32_BIOS | Select-Object SerialNumber
@@ -87,7 +90,8 @@ The client gzips the request body by default. An API that predates request-side
 compression answers 400. The client detects this and drops to uncompressed for
 the remainder of the run, costing one attempt. To disable compression
 permanently on a machine, set `CompressPayload` to `false` in
-`HKLM\SOFTWARE\ReportMate`. The better fix is to update the API.
+`HKLM\SOFTWARE\ReportMate\Settings`, or by MDM in
+`HKLM\SOFTWARE\Policies\ReportMate`. The better fix is to update the API.
 
 ## HTTP 404 from the API
 
@@ -166,10 +170,70 @@ installer prints a warning when that happens.
 
 ## Config changes have no effect
 
-Precedence runs YAML, then environment, then `HKLM\SOFTWARE\ReportMate`, then
-`HKLM\SOFTWARE\Config\ReportMate`. A value set by policy in the last key cannot
-be overridden by editing the YAML. Check what the agent actually resolved:
+Precedence, highest first: `--api-url`/`--device-id`, the credential store,
+`HKLM\SOFTWARE\Policies\ReportMate`, `HKLM\SOFTWARE\ReportMate\Settings`, the
+deprecated legacy keys, `REPORTMATE_` environment variables, then the YAML file.
+A value set by policy cannot be overridden by editing `Settings` or the YAML.
+Check what the agent actually resolved:
 
 ```powershell
 managedreportsrunner.exe info -v
 ```
+
+Some settings are stored but not acted on by the runner, such as `StorageMode`,
+`ProxyUrl` and `SkipCertificateValidation`. [[Configuration]] lists them.
+
+## The YAML file is ignored
+
+```
+Settings: Ignoring C:\ProgramData\ManagedReports\appsettings.yaml: <reason>
+```
+
+The runner runs as SYSTEM and only reads a settings file no standard user can
+change. The reason names the owner or the account that holds write access.
+Reinstalling resets the folder's ACL. Prefer the registry: `Settings` locally,
+`Policies` by MDM.
+
+## The passphrase or API key is not sent
+
+Credentials live in `HKLM\SOFTWARE\ReportMate\Secrets`, which only SYSTEM and
+Administrators can read. A run from an unelevated shell reads nothing there and
+sends no credential, so an API that requires one turns it away. Run from an
+elevated shell, as the scheduled tasks do.
+
+A credential written to `Settings` or `Policies` is moved into the store by the
+next elevated run, and the readable copy is blanked. The log records each move
+with a `Settings:` line. If it says `Could not verify ... in the protected store`,
+the readable copies were left in place and the credential is still used from
+there.
+
+## A deprecated-key warning on every run
+
+```
+Settings: Using deprecated legacy registry values for ApiUrl; reinstall or upgrade ReportMate to copy them to the Settings key
+```
+
+`HKLM\SOFTWARE\Config\ReportMate`, or a value directly under
+`HKLM\SOFTWARE\ReportMate`, still supplies that setting. Reinstalling, or running
+`managedreportsrunner.exe install --api-url <url>` elevated, copies it into
+`Settings`. Then remove the legacy value, or move management to
+`HKLM\SOFTWARE\Policies\ReportMate`.
+
+## The installs module is missing from a full run
+
+```
+Cimian managedsoftwareupdate is currently running. Skipping Installs module collection to avoid race conditions.
+```
+
+A full run skips `installs` while Cimian is running, to avoid reading
+half-written reports. Runs that name modules with `--run-module` or
+`--run-modules`, including the Cimian postflight, skip this check.
+
+## A run hits the 30-minute task limit
+
+Every child process the runner starts is time-bounded, so a single stalled
+PowerShell or tool call is killed rather than holding the run open. The usual
+remaining cause is a deep storage walk: only the daily hardware task should run
+`--storage-mode deep`. Check the task arguments against [[Installation]]; tasks
+registered with `--run-modules` alone fall back to `auto`, which walks the
+system volume whenever the 24-hour storage cache is stale.

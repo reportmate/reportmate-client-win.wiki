@@ -15,6 +15,11 @@ below lives under `C:\ProgramData\ManagedReports\`.
 | `cache\storage_analysis.json` | Cached deep storage walk, reused for 24 hours |
 | `usagetracker\<username>.json` | Per-user foreground and active time counters |
 | Windows Event Log, Application, source `ReportMate` | Errors and warnings, unless development mode is on |
+| `%LOCALAPPDATA%\ReportMate\startup-crash.log` | Unhandled exceptions from the [[Managed Reports Runner App]], per user |
+
+The installer sets `C:\ProgramData\ManagedReports` to SYSTEM and Administrators
+full control and Users read, so any user can read the logs and cached payloads
+but only an administrator or the agent can change them.
 
 The rolling file is configured in `ConfigureServices()`: daily rollover,
 10 MB per file, 30 files retained, shared write handle. Change its location
@@ -43,7 +48,18 @@ If the dependency-injection container itself fails to build, the agent falls
 back to writing a single `FATAL ERROR` entry to the Application event log
 under the source `ReportMate`, and exits 1.
 
+## Settings notes
+
+Each run logs one `Settings:` warning per notable settings event: a YAML file
+that was ignored and why, a credential moved into the protected store, a
+readable copy blanked or deleted, or a deprecated registry key still supplying
+a value. They name the setting and the key, never a credential value. See
+[[Configuration]].
+
 ## Reading a run
+
+The Logs tab of the [[Managed Reports Runner App]] lists and filters the log
+files, and its Run tab streams a run's log as it is written. From a shell:
 
 Tail the current day's log:
 

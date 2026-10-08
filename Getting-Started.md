@@ -30,17 +30,27 @@ certificate first — see [[Installation]].
 
 ## 3. Point it at your API
 
-```powershell
-New-Item -Path 'HKLM:\SOFTWARE\ReportMate' -Force | Out-Null
-Set-ItemProperty -Path 'HKLM:\SOFTWARE\ReportMate' -Name 'ApiUrl' -Value 'https://reportmate.example.com'
-```
-
-If your API requires a client passphrase or an API key, add them too:
+From an elevated shell, write the API URL to the machine settings key:
 
 ```powershell
-Set-ItemProperty -Path 'HKLM:\SOFTWARE\ReportMate' -Name 'Passphrase' -Value '<passphrase>'
-Set-ItemProperty -Path 'HKLM:\SOFTWARE\ReportMate' -Name 'ApiKey' -Value '<key>'
+New-Item -Path 'HKLM:\SOFTWARE\ReportMate\Settings' -Force | Out-Null
 ```
+
+```powershell
+Set-ItemProperty -Path 'HKLM:\SOFTWARE\ReportMate\Settings' -Name 'ApiUrl' -Value 'https://reportmate.example.com'
+```
+
+If your API requires a client passphrase, add it the same way. The next
+elevated run moves it into the protected credential store and blanks the
+readable copy:
+
+```powershell
+Set-ItemProperty -Path 'HKLM:\SOFTWARE\ReportMate\Settings' -Name 'Passphrase' -Value '<passphrase>'
+```
+
+The [[Managed Reports Runner App]] does the same from its Prefs tab after
+**Unlock**. For a fleet, set the same values by MDM under
+`HKLM\SOFTWARE\Policies\ReportMate` instead; see [[Configuration]].
 
 ## 4. Check what the agent sees
 
@@ -49,9 +59,9 @@ managedreportsrunner.exe info -v
 ```
 
 This prints the device id, serial number, resolved API URL, whether osquery is
-available and which version. If `Serial Number` is empty or the API URL says
-`NOT SET`, stop here and fix that first — the agent refuses to register a
-device without a real hardware serial.
+available and which version. If `Serial Number` is empty or the API URL is
+blank, stop here and fix that first: the agent refuses to register a device
+without a real hardware serial.
 
 ## 5. Do a first collection
 
@@ -68,7 +78,7 @@ managedreportsrunner.exe --run-modules inventory,system -vv
 ```
 
 A successful run logs the payload size, the POST to `/api/v1/events`, and the
-device serial used for routing. The device should now appear in the dashboard.
+device serial used for routing. The device then appears in the dashboard.
 
 ## 6. Let the schedule take over
 
@@ -78,9 +88,11 @@ The installer already registered the collection tasks. Confirm them:
 Get-ScheduledTask -TaskName 'ReportMate*' | Select-Object TaskName, State, LastRunTime
 ```
 
-From here the machine reports on its own: security-relevant modules hourly,
-software and inventory every four hours, and a full sweep overnight. The
-schedule is described in [[Installation]].
+The installer has also started a first check-in in the background: a `--hello`
+that lists the device within seconds, then a full collection. From here the
+machine reports on its own: security-relevant modules hourly, software and
+inventory every four hours, a deep hardware scan daily, and a full sweep
+overnight. The schedule is described in [[Installation]].
 
 ## If nothing arrives
 

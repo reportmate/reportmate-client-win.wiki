@@ -13,7 +13,7 @@ running the agent with no module filter.
 | [`network`](#network) | Interfaces, DNS, NetBIOS, routes, wireless, VPN, throughput | 12 queries |
 | [`security`](#security) | Defender, firewall, BitLocker, TPM, Secure Boot, certificates, detections | 20 queries |
 | [`identity`](#identity) | Local and directory accounts, join state, sign-in history, Hello | 15 queries |
-| [`management`](#management) | MDM enrolment, policy, configuration profiles, managed apps | 21 queries |
+| [`management`](#management) | MDM enrolment, policy, configuration profiles, managed apps, management tool logs | 21 queries |
 | [`applications`](#applications) | Installed software, processes, startup items, usage | 3 queries |
 | [`installs`](#installs) | Managed-software state from the Cimian install tool | 17 queries |
 | [`peripherals`](#peripherals) | USB, Bluetooth, printers, displays, audio, input, storage | 19 queries |
@@ -60,7 +60,9 @@ module produces, so it is also the module that can fail a run outright.
 **osquery** — `system_info` (hostname, computer name, hardware serial, UUID) and
 a second projection of the same table for model and vendor.
 
-**Other sources** — `HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid`;
+**Other sources** — WMI `Win32_BIOS.SerialNumber` and
+`Win32_SystemEnclosure.SerialNumber` when osquery has no usable serial;
+`HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid`;
 `Win32_Processor.ProcessorId` and `Win32_BaseBoard.SerialNumber` via WMI;
 `Environment.MachineName`. If a site inventory file exists at
 `C:\ProgramData\Management\Inventory.yaml`, a small line-prefix parser reads
@@ -87,9 +89,14 @@ produced by ReportMate.
 
 **Behaviour worth knowing**
 
-- The serial is mandatory. SMBIOS placeholders — `0`, `System Serial Number`,
-  `To be filled by O.E.M.`, `Default string`, anything starting `00000000` —
-  are rejected, and the module throws rather than substituting the hostname.
+- The serial is mandatory. It is taken from osquery `system_info`, then
+  `chassis_info` when present, then the WMI BIOS serial, then the WMI enclosure
+  serial, so a device without a working osquery still reports. SMBIOS
+  placeholders (`0`, `System Serial Number`, `To be filled by O.E.M.`,
+  `Default string`, `None`, `Not Specified`, anything starting `00000000`) are
+  rejected, and the module throws rather than substituting the hostname.
+  Default Windows hostname prefixes such as `WIN-` and `DESKTOP-` are stripped
+  when firmware puts one in front of the serial.
 - The UUID is resolved in order: osquery `system_info.uuid` (rejecting the
   all-zero GUID), then `MachineGuid`, then a SHA-256 fingerprint of the CPU id
   joined with the baseboard serial.
@@ -187,6 +194,15 @@ change between runs.
   `SoftwareLicensingProduct` CIM class, which measured roughly a hundred times
   slower. A firmware licence is only counted for Professional, Enterprise,
   Education or Pro editions.
+- `activation.licenseSource` is one of `Firmware`, `GVLK`, `KMS`, `ADBA`,
+  `MAK`, `Retail`, `Volume`, `Unavailable` or `Unknown`. A volume client key is
+  resolved further from the most recent activation block: `ADBA` for
+  Active Directory-based activation, `KMS` for a KMS host. The difference
+  matters when a device leaves the domain, because AD-based activation stops
+  renewing at once.
+- When the licensing service is stopping (`0xC004F075`), `slmgr` is retried;
+  if it still cannot answer, `licenseSource` is `Unavailable` rather than a
+  guess.
 - In-place upgrades are counted from `Source OS (Updated on …)` subkeys under
   `HKLM\SYSTEM\SETUP`. Zero markers means the recorded install date is a real
   clean install.
@@ -242,6 +258,7 @@ Win32_PnPSignedDriver`, and a directory-walk helper built on
       "name": "PHYSICALDRIVE0", "model": "Acme NVMe 1TB", "serialNumber": "SN0001",
       "type": "NVMe", "interface": "NVMe", "capacity": 1024209543168,
       "freeSpace": 402653184000, "health": "Good", "isInternal": true,
+      "volumeLetters": ["C"],
       "storageAnalysisEnabled": true, "lastAnalyzed": "2026-03-04T04:12:00Z",
       "rootDirectories": [
         { "path": "C:\\Program Files", "name": "Program Files",
@@ -293,19 +310,32 @@ Win32_PnPSignedDriver`, and a directory-walk helper built on
   `rootDirectories` tree, and can take minutes. `auto` — the default — reuses
   `cache\storage_analysis.json` when it is less than 24 hours old and walks
   otherwise. The directory tree is attached only to the disk hosting the system
-  volume.
+  volume, found through each disk's `volumeLetters`; when the partition map is
+  unavailable, the sole (or largest) internal disk is used. The hourly task runs
+  `quick` and only the daily hardware task runs `deep`.
+- **`volumeLetters`** lists the drive letters of the volumes on each physical
+  disk, without the colon, so a consumer can label the disk that holds `C`.
 - **Displays are read through WMI, not osquery.** As SYSTEM, osquery gets zero
   rows from `HKLM\SYSTEM\CurrentControlSet\Enum\DISPLAY`, which is how the
   module ran across a whole fleet without ever reporting a monitor.
   `vendorId` is the three-letter EDID PNP code packed five bits per letter and
-  rendered lowercase hex. `isMainDisplay` is only true when exactly one monitor
+  rendered lowercase hex.
+- **A display's `serialNumber` is the EDID text serial.** The raw EDID is read
+  from the monitor's `Device Parameters` registry node and the `0xFF`
+  descriptor is preferred, matching the macOS client. When a panel publishes no
+  text serial, none is reported. `WmiMonitorID.SerialNumberID` is used only when
+  the raw EDID cannot be read, and only when it is at least five characters,
+  because some drivers surface a short numeric fragment shared by every panel of
+  a model. `isMainDisplay` is only true when exactly one monitor
   is attached — a session-0 process cannot see which is primary.
 - **`usbDevices` is always empty here.** USB lives in the peripherals module.
   `powerPlan` is defined but never populated.
 - **Some values are estimates.** When the real figure is not available,
   `availablePhysical` defaults to a quarter of `totalPhysical`, `totalVirtual`
   to double it, and `battery.estimatedRuntime` is a synthetic six-hour baseline
-  scaled by charge and health.
+  scaled by charge and health. On ARM systems without a reported graphics
+  memory size, `graphics.memorySize` is estimated as an eighth of physical
+  memory.
 - **`category` on a directory is an integer**, not a string: 0 System,
   1 Program Files, 2 ProgramData, 3 Users, 4 Applications, 5 Cache,
   6 Documents, 7 Media, 8 Other.
@@ -345,6 +375,9 @@ the bundled `speedtest.exe`, run as `--format=json --accept-license` with a
     "activeWifiSsid": null, "wifiSignalStrength": null, "activeWifiChannel": null,
     "isVpnActive": false, "vpnName": ""
   },
+  "localIpAddresses": ["192.0.2.24", "198.51.100.7"],
+  "hostnameAddresses": ["198.51.100.7"],
+  "managementAddress": "198.51.100.7",
   "interfaces": [
     { "name": "Ethernet", "friendlyName": "Ethernet", "type": "Ethernet",
       "macAddress": "00:11:22:33:44:57", "ipAddresses": ["192.0.2.24"],
@@ -400,6 +433,15 @@ the bundled `speedtest.exe`, run as `--format=json --accept-license` with a
   `Saved Profile`; it is not a cipher.
 - `networkQuality` is `null` when `speedtest.exe` is absent or times out. Its
   numeric fields are strings.
+- **`managementAddress` is the address the device's own name resolves to**,
+  but only when that address is also assigned to a local interface. The module
+  resolves the hostname, the system host name and the host name with its DNS
+  suffix (three seconds per lookup), records the usable answers in
+  `hostnameAddresses` and every locally assigned address, tunnels included, in
+  `localIpAddresses`, and promotes a match, preferring IPv4. A stale DNS answer
+  is not promoted, and the address on the default route in
+  `activeConnection` is left as it is. This is what lets a remote tool reach a
+  device over a VPN tunnel whose address DNS knows.
 
 ---
 
@@ -794,12 +836,12 @@ and for any `Managed*\logs` directory following the same convention.
       "configMgrVersion": "", "errorMessage": "" },
     "recentIntuneLogs": [] },
   "logs": { "platform": "Windows", "roots": [
-    { "tool": "mdm", "name": "IntuneManagementExtension",
+    { "tool": "mdm", "name": "Intune",
       "path": "C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs",
       "layout": "flat", "fileCount": 12, "totalBytes": 48211440,
       "newestModified": "2026-03-04T06:41:00Z", "inventoryTruncated": false,
       "primaryLog": "IntuneManagementExtension.log",
-      "errorCount": 0, "warningCount": 3, "version": "",
+      "errorCount": 0, "warningCount": 3, "version": "1.90.0.0",
       "files": [], "tails": [] } ] },
   "metadata": {}
 }
@@ -819,6 +861,21 @@ There is no separate `profiles` module. Two things carry the name:
   of the same branch collapse into one profile. There is no per-product logic —
   extending coverage means adding a registry root, never a per-application
   query.
+
+**The `logs` section** surveys management tool log roots, mirroring the macOS
+client field for field so one reader serves both. Every
+`C:\ProgramData\Managed<Tool>\logs` directory is a root (`ManagedInstalls`
+becomes tool `installs`, `ManagedBootstrap` becomes `bootstrap`, and so on),
+plus the Intune Management Extension log directory as tool `mdm`, read with
+CMTrace severities. For each root it reports the file inventory, the latest
+session summary when the tool writes `YYYY-MM-DD\HHMM` or `HHMMSS` session
+directories, error and warning counts from the primary log's tail, and capped
+tails of the most relevant logs. `version` is read from the owning tool's
+installed binary and omitted when the tool has no known binary or is not
+installed; nothing is executed to ask a tool its version. Limits: 20 roots,
+50 files and 6 tails per root, 150 lines or 32 KB per tail, and a 5,000-entry
+walk per root, after which `inventoryTruncated` is true and the counts are a
+floor.
 
 `provider` is inferred as `Microsoft Intune` when the device is enrolled with
 no provider recorded and either Intune policies exist or the MDM URL points at
@@ -912,6 +969,10 @@ split comes from the per-user JSON files that `usagetracker.exe` writes under
   a defensible "someone was using this" figure. Both idle figures stay zero
   where `usagetracker.exe` is not running — the collector runs as SYSTEM in
   session 0 and cannot call the foreground or last-input APIs for a user.
+- **Daily history is keyed on the local day**, matching `usagetracker.exe`. A
+  session that spans midnight has its seconds apportioned across the local
+  days it covers, and when tracker figures are merged in, `totalSeconds` is
+  kept at or above `foregroundSeconds`.
 - **Launches are activations, not process starts.** A new launch is only
   counted when a session begins more than 60 seconds after everything else for
   that application exited. Counting raw sessions produced millions of "launches"
@@ -1024,16 +1085,30 @@ uninstall registry key for the installed version.
 - **`cimian.sessions[]` is the one place in the whole payload that emits
   snake_case.** Those fields carry explicit `[JsonPropertyName]` attributes.
   Everything around them is camelCase.
-- **The module refuses to run while `managedsoftwareupdate` is running**, to
-  avoid reading half-written reports. A scheduled run skips the module in that
-  case; `--run-module installs` bypasses the check.
+- **A full run skips the module while `managedsoftwareupdate` is running**, to
+  avoid reading half-written reports. Runs that name modules with
+  `--run-module` or `--run-modules` bypass the check, which is how the Cimian
+  postflight (`--run-modules inventory,installs`) reports straight after a
+  Cimian run.
 - `currentStatus` is Cimian's own vocabulary; `mappedStatus` normalises it to
   `Installed`, `Pending`, `Warning`, `Error` or `Removed` for filtering. An
-  install loop and a not-installed item both map to `Warning`.
+  install loop and a not-installed item both map to `Warning`, whatever status
+  Cimian reports for a looping item.
+- A Cimian warning verdict survives the run that produced it: an item Cimian
+  marked Warning (a postinstall warning, or a LoopGuard suppression) keeps
+  `mappedStatus` `Warning` and its `lastWarning` text even when its install
+  event completed. Only a clean success clears it. Install events carry each
+  warning or failed item with a message: `lastWarning` for warnings, the last
+  error or the failing event's error text for failures.
+- Cimian counts as installed when its items, sessions or version prove it ran,
+  even if the service and scheduled-task probes miss. A session summary with no
+  errors field is read for its failure count instead.
 - `runLog` ships the entire run log as one string, opened with a shared read
   handle so a running Cimian does not block it.
-- `installs` is deliberately excluded from the daily all-modules task, because
-  it depends on a tool that is itself running on a schedule.
+- `installs` is not on any of the interval tasks, because it depends on a tool
+  that is itself running on a schedule; it is reported by the Cimian postflight,
+  by the MSI's all-modules task (a full run) and by the first check-in after
+  install. The NUPKG's all-modules task leaves it out.
 
 ---
 

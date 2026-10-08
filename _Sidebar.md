@@ -7,6 +7,7 @@
 - [[Modules]]
 - [[Architecture]]
 - [[Command Line Reference]]
+- [[Managed Reports Runner App]]
 - [[Logging]]
 - [[Building and Releasing]]
 - [[Troubleshooting]]

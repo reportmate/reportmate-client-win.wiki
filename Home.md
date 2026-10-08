@@ -9,7 +9,9 @@ The agent has no service, no listener and no GUI in the collection path. Every
 run is a single invocation of `managedreportsrunner.exe` that finishes and
 exits. A second, small binary — `usagetracker.exe` — runs in each interactive
 user session to record per-application foreground and active time, which a
-process running in session 0 cannot observe.
+process running in session 0 cannot observe. A desktop app, the
+[[Managed Reports Runner App]], ships beside them for editing settings,
+starting a run and reading logs.
 
 Collection is split into ten modules. A run collects one, several or all of
 them, merges the results into a single payload, writes it to a timestamped
@@ -36,10 +38,11 @@ POST /api/v1/events  ->  reportmate-api  ->  reportmate-app-web
 |---|---|
 | [[Getting Started]] | Install, point the agent at an API, verify a check-in |
 | [[Installation]] | Package formats, install locations, scheduled tasks, uninstall |
-| [[Configuration]] | Every registry value, config key and environment variable |
+| [[Configuration]] | Registry keys, precedence, the credential store, every setting and environment variable |
 | [[Modules]] | The ten collection modules and the JSON each one emits |
 | [[Architecture]] | Run flow, payload shape, caching, transport |
 | [[Command Line Reference]] | Commands, options and exit codes |
+| [[Managed Reports Runner App]] | The Prefs / Run / Logs desktop app |
 | [[Logging]] | Log files, verbosity levels, transmission logs, retention |
 | [[Building and Releasing]] | `build.ps1`, package outputs, CI and release workflows |
 | [[Troubleshooting]] | Failure modes visible in the code, and what to do |

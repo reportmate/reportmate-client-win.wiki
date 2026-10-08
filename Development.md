@@ -30,11 +30,15 @@ dotnet test tests\ReportMate.WindowsClient.Tests\ReportMate.WindowsClient.Tests.
 ```
 
 The suite is unit-level and covers the parts where a silent wrong answer is
-expensive: idempotency key derivation, unified payload bundling, transmission
-log retention, usage launch counting and app-name resolution, monitor EDID
-parsing, USB serial matching for graphics tablets, policy registry grouping,
-managed log survey parsing, source-OS markers, and TPM manufacturer NUL
-stripping.
+expensive: settings precedence, the trusted-settings-file check, credential
+migration into the protected store, Prefs elevation and which settings a save
+writes, idempotency key derivation, unified payload bundling, transmission log
+retention, bounded child processes, hardware serial selection, storage volume
+letters and the storage-analysis cache, DNS-correlated management addresses,
+install event messages, usage launch counting, tracker merging and app-name
+resolution, monitor EDID parsing, USB serial matching for graphics tablets,
+policy registry grouping, managed log survey parsing, run-log location for the
+app, source-OS markers, and TPM manufacturer NUL stripping.
 
 Fixtures live in `tests/ReportMate.WindowsClient.Tests/Fixtures/` and are
 hand-authored. Do not add captured endpoint data as a fixture — provenance from
@@ -48,14 +52,16 @@ are directly testable.
 | Path | What is in it |
 |---|---|
 | `src/Program.cs` | Entry point, CLI, configuration layering, DI |
-| `src/Configuration/` | Registry configuration provider, typed settings |
+| `src/Configuration/` | Settings layering (`SettingsLoader`), trusted-file check, typed settings |
+| `src/Shared/` | Code compiled into both the runner and the app: registry key paths, credential store, legacy-key migration, Prefs rules, log reading |
 | `src/Models/Modules/` | The payload shape, one file per module |
 | `src/Models/JsonContext.cs` | Source-generated `System.Text.Json` context |
 | `src/Services/` | osquery, API, WMI, PowerShell, EDID, usage, logging |
 | `src/Services/Modules/` | One processor per collection module |
-| `src/App/` | WinUI 3 front end, separate project, not in the solution |
+| `src/App/` | The [[Managed Reports Runner App]] (WinUI 3). Built by `build.ps1`, not in the solution |
 | `usagetracker/` | Per-user session tracker |
 | `build/resources/osquery/` | Query packs and `enabled-modules.json` |
+| `build/resources/` | `module-schedules.json`, task install and uninstall scripts, the Cimian postflight, Speedtest CLI |
 | `build/pkg/`, `build/nupkg/` | `cimipkg` package projects and install scripts |
 | `tests/` | xUnit tests and fixtures |
 
@@ -73,8 +79,10 @@ Or run the published binary directly:
 .\.publish\managedreportsrunner.exe --run-module network --collect-only -vvv
 ```
 
-Modules that read the registry under `HKLM`, query WMI, or read the Security
-event log need an elevated shell. Several also behave differently as SYSTEM
+Run from an elevated shell. Credentials live in a registry key only an elevated
+process can read, so an unelevated run sends no passphrase or API key. Modules
+that read the registry under `HKLM`, query WMI, or read the Security event log
+need elevation too. Several also behave differently as SYSTEM
 than as an interactive user — the displays code exists precisely because
 `HKLM\SYSTEM\CurrentControlSet\Enum\DISPLAY` returns nothing to osquery running
 as SYSTEM. If a result looks wrong, check which identity you are running under
@@ -98,8 +106,9 @@ There are four coupled pieces:
    dictionaries in `ModuleProcessorFactory`, and the `moduleFileMap` in
    `build.ps1` so the module gets a version.
 
-Add the id to `enabled-modules.json`, and to `module-schedules.json` if it
-should run on a schedule. Add the property to `UnifiedDevicePayload` and to the
+Add the id to `enabled-modules.json`, to `module-schedules.json` if it should
+run on a schedule, and to `ReportMateConstants.AllModules` in `src/App/` so the
+app's Run tab lists it. Add the property to `UnifiedDevicePayload` and to the
 JSON source-generation context.
 
 JSON names are not written by hand. There are no `[JsonPropertyName]`
