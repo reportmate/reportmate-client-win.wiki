@@ -111,9 +111,11 @@ run on a schedule, and to `ReportMateConstants.AllModules` in `src/App/` so the
 app's Run tab lists it. Add the property to `UnifiedDevicePayload` and to the
 JSON source-generation context.
 
-JSON names are not written by hand. There are no `[JsonPropertyName]`
-attributes on the module models — the serializer's camelCase naming policy
-derives every name from the C# property, so `TotalPhysical` becomes
+JSON names are mostly not written by hand. Apart from the peripherals model,
+the Cimian session records in `InstallsModels.cs` and two usage fields in
+`ApplicationsModels.cs`, the module models carry no `[JsonPropertyName]`
+attributes — the serializer's camelCase naming policy derives the name from the
+C# property, so `TotalPhysical` becomes
 `totalPhysical` and `ScopeID` becomes `scopeID`. Renaming a property renames a
 payload field.
 

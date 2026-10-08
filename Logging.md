@@ -14,7 +14,7 @@ below lives under `C:\ProgramData\ManagedReports\`.
 | `cache\<yyyy-MM-dd-HHmmss>\event.json` | The merged payload for that collection |
 | `cache\storage_analysis.json` | Cached deep storage walk, reused for 24 hours |
 | `usagetracker\<username>.json` | Per-user foreground and active time counters |
-| Windows Event Log, Application, source `ReportMate` | Errors and warnings, unless development mode is on |
+| Windows Event Log, Application, source `ReportMate` | The same entries as the file log, at the same minimum level, unless development mode is on |
 | `%LOCALAPPDATA%\ReportMate\startup-crash.log` | Unhandled exceptions from the [[Managed Reports Runner App]], per user |
 
 The installer sets `C:\ProgramData\ManagedReports` to SYSTEM and Administrators
@@ -95,8 +95,10 @@ Get-ChildItem 'C:\ProgramData\ManagedReports\cache' -Directory |
 | Usage tracker state | Per-user file, pruned by date inside the tracker |
 
 Every cache and log directory name is `yyyy-MM-dd-HHmmss` — exactly 17
-characters. The cleanup sweeps match on that length, so a directory with any
-other name under those roots is left alone forever.
+characters. The cache sweep matches on that length and the transmission-log
+sweep parses the name as that format, so a directory with any other name under
+those roots is left alone forever. Cache directory names use local time;
+transmission-log directory names use UTC.
 
 ## Event log entries in the payload
 

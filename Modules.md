@@ -25,9 +25,11 @@ Which modules run on which schedule is in [[Installation]].
 Every example below is hand-authored and trimmed. The device in them is
 `WS-0001` at `example.com`.
 
-Property names are not declared by hand. Except in the peripherals module, the
-models carry no `[JsonPropertyName]` attributes — the serializer's camelCase
-naming policy derives every JSON name from the C# property. That is why you see
+Most property names are not declared by hand. Apart from the peripherals
+model, the Cimian session records in `installs` and two usage fields in
+`applications`, the models carry no `[JsonPropertyName]` attributes — the
+serializer's camelCase naming policy derives the JSON name from the C#
+property. That is why you see
 `totalPhysical`, `scopeID` (only the first character is lowered) and `uuid`
 (a leading acronym run lowercases wholesale).
 
@@ -38,7 +40,7 @@ Every module object also carries four fields from the common base:
   "moduleId": "system",
   "moduleVersion": "2026.02.11.1043",
   "collectedAt": "2026-03-04T09:14:22Z",
-  "deviceId": "5f7c2a6e-1d4b-4a90-9f31-8b1d0c2ea77e"
+  "deviceId": "11111111-2222-4333-8444-555555555555"
 }
 ```
 
@@ -75,7 +77,7 @@ produced by ReportMate.
   "deviceName": "WS-0001",
   "serialNumber": "EXAMPLE-SERIAL",
   "assetTag": "AST-4417",
-  "uuid": "5f7c2a6e-1d4b-4a90-9f31-8b1d0c2ea77e",
+  "uuid": "11111111-2222-4333-8444-555555555555",
   "location": "Building A",
   "owner": "jdoe",
   "department": "Design",
@@ -264,7 +266,7 @@ Win32_PnPSignedDriver`, and a directory-walk helper built on
         { "path": "C:\\Program Files", "name": "Program Files",
           "size": 64424509440, "formattedSize": "60 GB", "fileCount": 148221,
           "subdirectoryCount": 412, "depth": 1, "driveRoot": "C:",
-          "percentageOfDrive": 6.3, "category": 1,
+          "percentageOfDrive": 6.3, "category": "ProgramFiles",
           "lastModified": "2026-03-01T22:10:00Z",
           "subdirectories": [], "largeFiles": [] }
       ]
@@ -336,9 +338,9 @@ Win32_PnPSignedDriver`, and a directory-walk helper built on
   scaled by charge and health. On ARM systems without a reported graphics
   memory size, `graphics.memorySize` is estimated as an eighth of physical
   memory.
-- **`category` on a directory is an integer**, not a string: 0 System,
-  1 Program Files, 2 ProgramData, 3 Users, 4 Applications, 5 Cache,
-  6 Documents, 7 Media, 8 Other.
+- **`category` on a directory is an enum name string**: `System`,
+  `ProgramFiles`, `ProgramData`, `Users`, `Applications`, `Cache`,
+  `Documents`, `Media` or `Other`.
 - Physical disks are authoritative; logical volumes only attribute free space.
   Bus types USB, 1394, SD, MMC, Fibre Channel and iSCSI mark a disk external.
 
@@ -480,12 +482,12 @@ files `%ProgramData%\ssh\sshd_config` and `administrators_authorized_keys`.
                 "rules": [] },
   "encryption": {
     "bitLocker": { "isEnabled": true, "status": "FullyEncrypted",
-                   "recoveryKeyId": "0f2c9d61-8a44-4c2e-9d0b-6f1a2b3c4d5e",
+                   "recoveryKeyId": "aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb",
                    "encryptedDrives": ["C:"], "recoveryKeysEscrowed": true,
                    "lastEscrowDate": "2025-11-02T19:10:00Z",
                    "escrowLocation": "Entra ID", "statusDisplay": "Enabled",
                    "recoveryKeys": [ { "driveLetter": "C:",
-                       "recoveryKeyId": "0f2c9d61-8a44-4c2e-9d0b-6f1a2b3c4d5e",
+                       "recoveryKeyId": "aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb",
                        "isEscrowed": true, "escrowDate": "2025-11-02T19:10:00Z",
                        "escrowLocation": "Entra ID",
                        "keyProtectors": ["Tpm", "RecoveryPassword"] } ] },
@@ -587,7 +589,7 @@ files `%ProgramData%\ssh\sshd_config` and `administrators_authorized_keys`.
   reported per stage in `secureBoot.collectionErrors` rather than silently
   dropped, and the parsed certificates are also appended to `certificates[]`
   with `storeLocation: "UEFI"`.
-- **EDR detection is a service-name table**, roughly 27 entries covering the
+- **EDR detection is a service-name table**, 26 entries covering the
   common endpoint products, plus whatever `root\SecurityCenter2` reports. It
   says what is installed and running, not whether it is healthy.
 - **Detections are deduplicated** across the paired Defender events 1116 and
@@ -1082,9 +1084,9 @@ uninstall registry key for the installed version.
 
 **Behaviour worth knowing**
 
-- **`cimian.sessions[]` is the one place in the whole payload that emits
-  snake_case.** Those fields carry explicit `[JsonPropertyName]` attributes.
-  Everything around them is camelCase.
+- **`cimian.sessions[]` emits snake_case.** Those fields carry explicit
+  `[JsonPropertyName]` attributes. The `cacheStatus` dictionary keys are
+  snake_case too. Everything else in the module is camelCase.
 - **A full run skips the module while `managedsoftwareupdate` is running**, to
   avoid reading half-written reports. Runs that name modules with
   `--run-module` or `--run-modules` bypass the check, which is how the Cimian

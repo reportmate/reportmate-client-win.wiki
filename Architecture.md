@@ -67,13 +67,16 @@ five requests with five identical metadata envelopes.
 
 ## The payload
 
-`event.json` is the exact body that is POSTed. Property names are camelCase.
+`event.json` holds the payload that is POSTed, indented for reading. The exact
+request body of each attempt, before compression, is written to
+`logs\<timestamp>\unified_payload_<serial>_attempt<n>.json`. Property names
+are camelCase.
 
 ```json
 {
   "metadata": {
-    "deviceId": "5f7c2a6e-1d4b-4a90-9f31-8b1d0c2ea77e",
-    "serialNumber": "WS-0001",
+    "deviceId": "11111111-2222-4333-8444-555555555555",
+    "serialNumber": "SERIAL123",
     "collectedAt": "2026-03-04T09:14:22Z",
     "clientVersion": "2026.03.04.0912",
     "platform": "Windows",
@@ -103,7 +106,8 @@ five requests with five identical metadata envelopes.
 }
 ```
 
-Modules that did not run are omitted rather than sent empty. Every module
+In the request body, modules that did not run are omitted rather than sent
+empty. Every module
 object carries four fields from the common base: `moduleId`, `moduleVersion`,
 `collectedAt` and `deviceId`.
 

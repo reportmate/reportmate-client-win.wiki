@@ -34,8 +34,9 @@ Highest first. A value from a higher source wins.
    (see below).
 8. Built-in defaults compiled into the binary.
 
-Run any command with `-v` to have the agent print this order and the resolved
-`ApiUrl`, `DeviceId` and `DebugLogging`.
+Run any command with `-v` to have the agent print the source order (the
+credential store is not listed in that printout) and the resolved `ApiUrl`,
+`DeviceId` and `DebugLogging`.
 
 ## Credentials
 
@@ -105,13 +106,13 @@ Boolean values accept a `REG_DWORD` 0 or 1 as well as the strings `true` and
 | `CollectionIntervalSeconds` | `ReportMate:CollectionIntervalSeconds` | `3600` | Recorded only. The scheduled tasks, not this value, decide when collection happens |
 | `CollectionInterval` | `ReportMate:CollectionIntervalSeconds` | | Older spelling of `CollectionIntervalSeconds` |
 | `MaxDataAgeMinutes` | `ReportMate:MaxDataAgeMinutes` | `30` | A full `run` without `--force` is skipped when the last successful run is more recent than this |
-| `ApiTimeoutSeconds` | `ReportMate:ApiTimeoutSeconds` | `300` | Configured API timeout. The `HttpClient` registered in DI sets its own 5-minute timeout |
+| `ApiTimeoutSeconds` | `ReportMate:ApiTimeoutSeconds` | `300` | Timeout for each API request, in seconds |
 | `MaxRetryAttempts` | `ReportMate:MaxRetryAttempts` | `3` | Attempts per transmission before giving up |
 | `OsQueryPath` | `ReportMate:OsQueryPath` | `C:\Program Files\osquery\osqueryi.exe` | Path to the osquery shell |
 | `CompressPayload` | `ReportMate:CompressPayload` | `true` | Gzip the request body. Set `false` to send uncompressed. The client also drops to uncompressed for the rest of a run when the server answers a compressed body with HTTP 400 |
 | `DebugLogging` | `ReportMate:DebugLogging` | `false` | Forces the log to Debug level regardless of `--verbose` |
 | `LogLevel` | `Logging:LogLevel:Default` | `Information` | Written by the installer. The file log level follows `--verbose` and `DebugLogging` |
-| `UserAgent` | `ReportMate:UserAgent` | `ReportMate/1.0` | Applied only when the HTTP client has no `User-Agent` yet. In practice the client sends `ReportMate/<assembly version>` |
+| `UserAgent` | `ReportMate:UserAgent` | `ReportMate/1.0` | `User-Agent` header, applied when the HTTP client does not already carry one |
 | `LogDirectory` | `ReportMate:LogDirectory` | `C:\ProgramData\ManagedReports\logs` | Where the rolling log file is written. Per-transmission payload copies always go to `C:\ProgramData\ManagedReports\logs` |
 | | `Development:Enabled` | `false` | Adds a console sink and suppresses the Windows Event Log sink. Set through YAML or `REPORTMATE_Development__Enabled` |
 
@@ -224,9 +225,9 @@ managedreportsrunner.exe info -v
 `managedreportsrunner.exe install --api-url <url>` must run elevated. It copies
 legacy settings into `Settings`, moves credentials into the protected store,
 then writes `ApiUrl`, `DeviceId` (the configured one or a generated one),
-`ApiKey` (when set), `CollectionIntervalSeconds`, `LogLevel`, `OsQueryPath` and
-`CimianIntegrationEnabled` to `Settings`, skipping any value policy already
-sets. `InstallTime` and `Version` go to the top-level key.
+`CollectionIntervalSeconds`, `LogLevel`, `OsQueryPath` and
+`CimianIntegrationEnabled` to `Settings`, and `ApiKey` (when set) to the
+protected store, skipping any value policy already sets. `InstallTime` and `Version` go to the top-level key.
 
 `--api-url` takes effect because the runner reads it ahead of the command
 parser. `--api-key` and `--device-id` on `install` are accepted by the parser;
