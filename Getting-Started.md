@@ -48,8 +48,8 @@ readable copy:
 Set-ItemProperty -Path 'HKLM:\SOFTWARE\ReportMate\Settings' -Name 'Passphrase' -Value '<passphrase>'
 ```
 
-The [[Managed Reports Runner App]] does the same from its Prefs tab after
-**Unlock**. For a fleet, set the same values by MDM under
+The [[Managed Reports Runner App]] does the same from its Prefs tab (Save
+asks for administrator approval). For a fleet, set the same values by MDM under
 `HKLM\SOFTWARE\Policies\ReportMate` instead; see [[Configuration]].
 
 ## 4. Check what the agent sees

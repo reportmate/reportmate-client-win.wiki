@@ -9,10 +9,9 @@ below lives under `C:\ProgramData\ManagedReports\`.
 |---|---|
 | `logs\reportmate-<yyyyMMdd>.log` | The rolling Serilog file. One file per day |
 | `logs\<yyyy-MM-dd-HHmmss>\unified_payload_<serial>_attempt<n>.json` | A copy of each payload as it was sent |
-| `logs\<yyyy-MM-dd-HHmmss>\transmission_<serial>_attempt<n>.json` | A copy of the legacy device-data request body |
 | `cache\<yyyy-MM-dd-HHmmss>\<module>.json` | Per-module output from one collection |
 | `cache\<yyyy-MM-dd-HHmmss>\event.json` | The merged payload for that collection |
-| `cache\storage_analysis.json` | Cached deep storage walk, reused for 24 hours |
+| `cache\storage_analysis_v2.json` | Cached deep storage walk, reused for 24 hours. `storage_analysis.json` in release 2026.12.12.0705 |
 | `usagetracker\<username>.json` | Per-user foreground and active time counters |
 | Windows Event Log, Application, source `ReportMate` | The same entries as the file log, at the same minimum level, unless development mode is on |
 | `%LOCALAPPDATA%\ReportMate\startup-crash.log` | Unhandled exceptions from the [[Managed Reports Runner App]], per user |

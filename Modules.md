@@ -9,7 +9,7 @@ running the agent with no module filter.
 |---|---|---|
 | [`inventory`](#inventory) | Device identity — serial, UUID, name, asset metadata | 2 queries |
 | [`system`](#system) | OS version, activation, updates, services, scheduled tasks | 22 queries |
-| [`hardware`](#hardware) | CPU, memory, storage, graphics, displays, battery, radios | 55 queries |
+| [`hardware`](#hardware) | CPU, memory, storage, graphics, displays, battery, radios | 47 queries |
 | [`network`](#network) | Interfaces, DNS, NetBIOS, routes, wireless, VPN, throughput | 12 queries |
 | [`security`](#security) | Defender, firewall, BitLocker, TPM, Secure Boot, certificates, detections | 20 queries |
 | [`identity`](#identity) | Local and directory accounts, join state, sign-in history, Hello | 15 queries |
@@ -192,6 +192,10 @@ change between runs.
 
 **Behaviour worth knowing**
 
+- **`updateSearch`** records whether the Windows Update search succeeded. An
+  empty `pendingWindowsUpdates` means nothing is pending only when it did.
+- **`binaries`** lists versioned system binaries such as web servers, language
+  runtimes and TLS libraries.
 - Activation deliberately uses `slmgr.vbs` rather than the
   `SoftwareLicensingProduct` CIM class, which measured roughly a hundred times
   slower. A firmware licence is only counted for Professional, Enterprise,
@@ -222,10 +226,10 @@ per-run performance mode.
 
 **osquery** — `system_info`, `cpu_info`, `memory_devices`, `disk_info`,
 `logical_drives`, `video_info`, `battery`, `interface_details`, `drivers`,
-`physical_disk_performance`, several `file` queries for the storage walk, and
+`physical_disk_performance`, one `file` query for files over 1 GB, and
 around thirty `registry` queries covering the CPU description keys, the display
 and network adapter class GUIDs, the Bluetooth radio class, and NPU device
-properties.
+properties. Release 2026.12.12.0705 defines 54 queries, several of them `file` queries.
 
 **Other sources** — WMI `Win32_ComputerSystem`, `Win32_PhysicalMemory`,
 `Win32_VideoController`. PowerShell `Get-CimInstance Win32_VideoController`,
@@ -310,11 +314,13 @@ Win32_PnPSignedDriver`, and a directory-walk helper built on
   about a second. `deep` walks Program Files, Program Files (x86), Users,
   Windows, ProgramData and any other top-level directories, producing the
   `rootDirectories` tree, and can take minutes. `auto` — the default — reuses
-  `cache\storage_analysis.json` when it is less than 24 hours old and walks
-  otherwise. The directory tree is attached only to the disk hosting the system
+  `cache\storage_analysis_v2.json` when it is less than 24 hours old and walks
+  otherwise (`storage_analysis.json` in release 2026.12.12.0705). The directory tree is attached only to the disk hosting the system
   volume, found through each disk's `volumeLetters`; when the partition map is
   unavailable, the sole (or largest) internal disk is used. The hourly task runs
   `quick` and only the daily hardware task runs `deep`.
+- **`measurementStatus`** on each storage directory is `complete`, `partial`
+  (the size is a lower bound) or `unknown`. It is not in release 2026.12.12.0705.
 - **`volumeLetters`** lists the drive letters of the volumes on each physical
   disk, without the colon, so a consumer can label the disk that holds `C`.
 - **Displays are read through WMI, not osquery.** As SYSTEM, osquery gets zero
@@ -433,8 +439,10 @@ the bundled `speedtest.exe`, run as `--format=json --accept-license` with a
   hard-coded `"6"` — treat a bare channel 6 with suspicion.
 - `wifiNetworks[].security` only ever says `Active Connection` or
   `Saved Profile`; it is not a cipher.
-- `networkQuality` is `null` when `speedtest.exe` is absent or times out. Its
-  numeric fields are strings.
+- Speedtest runs at most once a day; other runs report the last result with
+  `measuredAt`. `networkQuality` is `null` until a first measurement, and a
+  missing, failed or timed-out `speedtest.exe` is reported in its `error`
+  field. Its numeric fields are strings.
 - **`managementAddress` is the address the device's own name resolves to**,
   but only when that address is also assigned to a local interface. The module
   resolves the hostname, the system host name and the host name with its DNS
@@ -711,6 +719,18 @@ LAPS locations, Winlogon and the Entra identity cache.
 
 **Behaviour worth knowing**
 
+- **`userSsoState`** is the signed-in user's view of the Entra PRT and Kerberos
+  TGTs. `ssoState` is read as SYSTEM, which holds no PRT.
+- **A broken AD secure channel is repaired.** When the channel is down while a
+  domain controller answers and the machine's Kerberos works, the module runs
+  `nltest /sc_verify`, at most once every 6 hours. This changes machine state;
+  it never resets the machine password, rejoins or unjoins. `domainTrust` also
+  reports `dcReachable`, `scQueryStatus`, `machineKerberos`, `repairAttempted`,
+  `scVerifyStatus`, `repaired` and `repairedAt`. The repair and these fields are
+  not in release 2026.12.12.0705.
+- **`laps`** also reports `policySource`, `legacyPolicyEnabled`,
+  `legacyClientInstalled`, `lastPasswordRotation` and
+  `lastPasswordRotationDirectory`.
 - **Built-in accounts are filtered by SID RID, not by name** — RIDs 500, 501,
   503 and 504 — so the filter works on non-English Windows.
 - **The PowerShell pass rebuilds `users` and `groups` from scratch**, discarding

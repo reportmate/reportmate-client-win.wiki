@@ -57,8 +57,8 @@ read, the runner moves any readable copy into the protected store:
 
 Moving a credential needs an elevated process. The scheduled tasks run as
 SYSTEM, so this happens on the first scheduled run after a credential is set.
-A process that is not elevated cannot read the store and treats the credential
-as unset. Credential values are never logged or displayed; the log names the
+`managedreportsrunner.exe` requires elevation, and the store cannot be read
+without it. Credential values are never logged or displayed; the log names the
 setting and the key only.
 
 ## The legacy YAML file
@@ -113,6 +113,9 @@ Boolean values accept a `REG_DWORD` 0 or 1 as well as the strings `true` and
 | `DebugLogging` | `ReportMate:DebugLogging` | `false` | Forces the log to Debug level regardless of `--verbose` |
 | `LogLevel` | `Logging:LogLevel:Default` | `Information` | Written by the installer. The file log level follows `--verbose` and `DebugLogging` |
 | `UserAgent` | `ReportMate:UserAgent` | `ReportMate/1.0` | `User-Agent` header, applied when the HTTP client does not already carry one |
+| `StorageMode` | `ReportMate:StorageMode` | `auto` | `quick`, `deep` or `auto`. Applies when `--storage-mode` is not given |
+| `SkipCertificateValidation` | `ReportMate:SkipCertificateValidation` | `false` | `true` accepts any server certificate |
+| `ProxyUrl` | `ReportMate:ProxyUrl` | *(empty)* | HTTP or HTTPS proxy URL. The YAML `ReportMate:Proxy:Url` is used when this is empty |
 | `LogDirectory` | `ReportMate:LogDirectory` | `C:\ProgramData\ManagedReports\logs` | Where the rolling log file is written. Per-transmission payload copies always go to `C:\ProgramData\ManagedReports\logs` |
 | | `Development:Enabled` | `false` | Adds a console sink and suppresses the Windows Event Log sink. Set through YAML or `REPORTMATE_Development__Enabled` |
 
@@ -120,7 +123,7 @@ Run state on the top-level key:
 
 | Value | Written by | Meaning |
 |---|---|---|
-| `LastRunTime` | The runner, after each successful full run | Read back by the `MaxDataAgeMinutes` check |
+| `LastRunTime` | The runner, after each successful full run, including a `--collect-only` one | Read back by the `MaxDataAgeMinutes` check |
 | `InstallTime` | The `install` command | When configuration was last installed |
 | `Version` | The `install` command | Client version at that time |
 
@@ -132,9 +135,6 @@ code in the runner reads them today:
 | Value | Note |
 |---|---|
 | `CimianIntegrationEnabled` | Written by the `install` command and the app. The installs module collects Cimian data whether or not it is set |
-| `StorageMode` | Stored by the app. The hardware module takes its storage mode from `--storage-mode` only, default `auto` |
-| `SkipCertificateValidation` | Stored by the app. Certificate validation is not changed |
-| `ProxyUrl`, and the YAML `ReportMate:Proxy` section | No proxy is configured on the HTTP client. It uses the system default proxy behaviour of .NET |
 | `OsQueryConfigPath` | Written by the installer. Query packs are always read from `C:\ProgramData\ManagedReports\osquery` |
 | `DataDirectory`, `CacheDirectory`, `ConfigDirectory` | In the shipped YAML. The cache path is fixed at `C:\ProgramData\ManagedReports\cache` |
 
@@ -146,9 +146,10 @@ Two forms are read:
   outright, for example `REPORTMATE_ReportMate__ApiUrl` or
   `REPORTMATE_Development__Enabled`.
 - `REPORTMATE_` followed by a setting name with no `__` names a `ReportMate:`
-  setting, matched without case or underscores. `REPORTMATE_API_KEY` sets
-  `ReportMate:ApiKey`; `REPORTMATE_MAXRETRYATTEMPTS` sets
-  `ReportMate:MaxRetryAttempts`.
+  setting, matched without case or underscores. `REPORTMATE_MAXRETRYATTEMPTS`
+  sets `ReportMate:MaxRetryAttempts`.
+
+`Passphrase` and `ApiKey` are never read from environment variables.
 
 When `ReportMate:ApiUrl` is still empty, the bare variables
 `REPORTMATE_API_URL`, `API_URL` and `SERVER_URL` are tried in that order.
@@ -184,6 +185,9 @@ app set: `CollectionIntervalSeconds` `3600`, `LogLevel` `Information`,
 Write managed values to `HKLM\SOFTWARE\Policies\ReportMate`. A value there wins
 over `Settings`, the app locks its field and shows it as managed by policy, and
 neither the app nor the `install` command overwrites it.
+
+Policy templates for Group Policy and for Intune import are in the repository at
+`resources/ReportMate.admx` and `resources/en-US/ReportMate.adml`.
 
 ```powershell
 New-Item -Path 'HKLM:\SOFTWARE\Policies\ReportMate' -Force | Out-Null

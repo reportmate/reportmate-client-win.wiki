@@ -26,6 +26,8 @@ carries the same set:
 | `ReportMate-<version>.nupkg` | Chocolatey-compatible package, built by `cimipkg` from `build/nupkg/` |
 | `ReportMate-<version>.zip` | The NUPKG payload plus an `install.bat`, for manual deployment and testing |
 
+The ZIP's `install.bat` does not currently work; use the MSI.
+
 GitHub releases are built **unsigned**. Sign the binaries and the installer
 with your own code-signing certificate before distributing them; the release
 notes include a `signtool` recipe. See [[Building and Releasing]].

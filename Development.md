@@ -79,10 +79,9 @@ Or run the published binary directly:
 .\.publish\managedreportsrunner.exe --run-module network --collect-only -vvv
 ```
 
-Run from an elevated shell. Credentials live in a registry key only an elevated
-process can read, so an unelevated run sends no passphrase or API key. Modules
-that read the registry under `HKLM`, query WMI, or read the Security event log
-need elevation too. Several also behave differently as SYSTEM
+Run from an elevated shell. `managedreportsrunner.exe` requires elevation;
+Windows prompts or refuses to start it from an unelevated shell. Several modules
+also behave differently as SYSTEM
 than as an interactive user — the displays code exists precisely because
 `HKLM\SYSTEM\CurrentControlSet\Enum\DISPLAY` returns nothing to osquery running
 as SYSTEM. If a result looks wrong, check which identity you are running under

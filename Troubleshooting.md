@@ -23,8 +23,7 @@ subject to the check; deselect one module, or run `--force` from a shell.
 ## No valid serial number
 
 ```
-FATAL: No serial number available for device transmission. Cannot proceed.
-Device registration requires a valid hardware serial number. Hostname is NOT permitted.
+FATAL: No valid hardware serial number found. Device cannot register with ReportMate.
 ```
 
 or, from the inventory module, an `InvalidOperationException` saying the device
@@ -95,14 +94,11 @@ permanently on a machine, set `CompressPayload` to `false` in
 
 ## HTTP 404 from the API
 
-```
-API endpoint /api/v1/events not found (404). Endpoint may not be deployed yet.
-```
-
-The client treats this as success and returns exit code 0, on the assumption
-that the endpoint has not been deployed. The payload stays in the cache. If you
-see this against a live API, check that `ApiUrl` has no trailing path segment
-and that you are pointed at the API host rather than the dashboard.
+A 404 is a failed transmission: the client retries, then exits with code 1.
+Check that `ApiUrl` has no trailing path segment and that you are pointed at the
+API host rather than the dashboard. Release 2026.12.12.0705 instead logs
+`API endpoint /api/v1/events not found (404)` and reports success, with the
+payload left in the cache.
 
 ## Transmission fails but collection worked
 
@@ -180,8 +176,8 @@ Check what the agent actually resolved:
 managedreportsrunner.exe info -v
 ```
 
-Some settings are stored but not acted on by the runner, such as `StorageMode`,
-`ProxyUrl` and `SkipCertificateValidation`. [[Configuration]] lists them.
+Some settings are stored but not acted on by the runner, such as
+`CimianIntegrationEnabled`. [[Configuration]] lists them.
 
 ## The YAML file is ignored
 
@@ -197,9 +193,9 @@ Reinstalling resets the folder's ACL. Prefer the registry: `Settings` locally,
 ## The passphrase or API key is not sent
 
 Credentials live in `HKLM\SOFTWARE\ReportMate\Secrets`, which only SYSTEM and
-Administrators can read. A run from an unelevated shell reads nothing there and
-sends no credential, so an API that requires one turns it away. Run from an
-elevated shell, as the scheduled tasks do.
+Administrators can read. `managedreportsrunner.exe` requires elevation; Windows
+prompts or refuses to start it from an unelevated shell. Check that the store
+holds the value and that the log does not report a problem moving it there.
 
 A credential written to `Settings` or `Policies` is moved into the store by the
 next elevated run, and the readable copy is blanked. The log records each move

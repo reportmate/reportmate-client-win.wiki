@@ -111,7 +111,7 @@ empty. Every module
 object carries four fields from the common base: `moduleId`, `moduleVersion`,
 `collectedAt` and `deviceId`.
 
-Each entry in `events` carries the `moduleId` it came from. That is what lets
+Module events carry `moduleId`; the run summary event does not. That is what lets
 the API replace one run's events for a module with the next run's, so an error
 that a later run cleared does not stay on the dashboard.
 
@@ -168,18 +168,18 @@ client uses. It is identical across the retries of one collection and different
 across collections, so a retry after a timeout the server actually processed
 cannot double-count usage rows.
 
-Retries are governed by `MaxRetryAttempts` (default 3). Two response codes get
+Retries are governed by `MaxRetryAttempts` (default 3). One response code gets
 special handling:
 
 - **400** — treated as "this server cannot read a compressed body". The client
   drops to uncompressed for the rest of the run and retries. This is what lets
   the client roll out ahead of the API rather than behind it.
-- **404** — treated as "the endpoint is not deployed yet". The run is reported
-  as success and the payload stays cached.
+
+Any other non-success status is retried and then fails the run. Release 2026.12.12.0705
+instead reports a 404 as success.
 
 Other endpoints the client uses: `GET /api/v1/health` for the connectivity
-check performed before a `transmit`, and `POST /api/v1/device` plus
-`GET /api/v1/device/{deviceId}` on the older device-registration path.
+check performed before a `transmit`.
 
 ## Caching and replay
 

@@ -137,13 +137,15 @@ The NUPKG's `postinstall.ps1` is regenerated each build from
 
 The ZIP is the NUPKG payload plus an `install.bat` that copies the files and
 runs `managedreportsrunner.exe install`.
+`install.bat` does not currently work; use the MSI.
 
 ## CI
 
 `.github/workflows/ci.yml` runs on pull requests to `main` and pushes to
 `main`, on `windows-latest`:
 
-1. Checkout, set up .NET 10, restore the NuGet cache.
+1. Checkout, check that the ADMX and ADML policy templates parse as XML, set up
+   .NET 10, restore the NuGet cache.
 2. `.\build.ps1 -NoSign -SkipMSI -SkipNUPKG -SkipZIP -Configuration Release`
 3. `dotnet test tests\ReportMate.WindowsClient.Tests\ReportMate.WindowsClient.Tests.csproj`
 

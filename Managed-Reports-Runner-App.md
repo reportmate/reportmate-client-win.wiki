@@ -36,10 +36,9 @@ proxy URL. Values are loaded with the runner's precedence: policy, then
 `HKLM\SOFTWARE\ReportMate\Settings`, then the legacy keys, then defaults. The
 app does not show environment variables or the YAML file.
 
-- **Read-only until unlocked.** Settings live in `HKLM`, so an app that is not
-  elevated shows them read-only. **Unlock** relaunches the app through UAC with
-  `--prefs`, opening on this tab. Declining the UAC prompt leaves the app as it
-  was.
+- **Edit, then save.** Edit any field policy does not manage, then **Save**;
+  Windows asks for administrator approval at that moment. **Discard** drops the
+  pending edits, and they stay pending if the prompt is declined.
 - **Policy wins.** A setting present under `HKLM\SOFTWARE\Policies\ReportMate`
   is locked and labelled "Managed by Policy". The app never writes it.
 - **Only changed values are written**, to `HKLM\SOFTWARE\ReportMate\Settings`.
@@ -47,11 +46,14 @@ app does not show environment variables or the YAML file.
   different field was edited.
 - **Credentials go to the protected store**,
   `HKLM\SOFTWARE\ReportMate\Secrets`, and are never displayed. Unelevated, the
-  field asks you to unlock to see whether a value is saved; elevated, it says
-  whether one is saved, and an empty field leaves the stored value as it is.
+  field asks for a value to set or replace it; elevated, it says whether one is
+  saved, and an empty field leaves the stored value as it is.
 
 Some fields are stored but not acted on by the runner today. They are listed
 under "Values the runner accepts but does not act on" in [[Configuration]].
+
+A Services card on the same tab shows the five scheduled tasks the installer
+creates and their state.
 
 ## Run
 
@@ -79,10 +81,4 @@ From the Start Menu, or from a terminal:
 
 ```powershell
 & 'C:\Program Files\ReportMate\Managed Reports Runner.exe'
-```
-
-Open directly on Prefs:
-
-```powershell
-& 'C:\Program Files\ReportMate\Managed Reports Runner.exe' --prefs
 ```

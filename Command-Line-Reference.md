@@ -25,9 +25,9 @@ Running the binary with no command runs a collection — `run` is the default.
 |---|---|---|---|
 | `--verbose[=N]` | global | `0` | Verbosity 0–3. Bare `--verbose` means `2` |
 | `-v`, `-vv`, `-vvv` | global | — | Shorthand for `--verbose=1/2/3`. More `v`s clamp to 3 |
-| `--storage-mode <mode>` | global | `auto` | `quick`, `deep` or `auto`; controls the hardware module's storage analysis |
+| `--storage-mode <mode>` | global | the `StorageMode` setting, else `auto` | `quick`, `deep` or `auto`; controls the hardware module's storage analysis |
 | `--force` | `run` | off | Collect even if a run happened within `MaxDataAgeMinutes` |
-| `--collect-only` | `run` | off | Collect and cache, do not transmit |
+| `--collect-only` | `run` | off | Collect and cache, do not transmit. Without a module filter it also updates `LastRunTime` |
 | `--transmit-only` | `run` | off | Transmit the cached payload, do not collect |
 | `--run-module <id>` | `run` | — | Run exactly one module |
 | `--run-modules <a,b,c>` | `run` | — | Run several modules, comma separated |
@@ -88,8 +88,10 @@ output appears in the terminal it was launched from.
 
 | Code | Meaning |
 |---|---|
-| `0` | Success. Also returned when the API answers 404, which is treated as "endpoint not deployed yet" |
+| `0` | Success |
 | `1` | Collection failed, transmission failed, invalid option combination, unknown module, a failed `--hello`, or an unhandled exception |
+
+Release 2026.12.12.0705 also returns `0` when the API answers 404.
 
 ## Examples
 
