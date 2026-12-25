@@ -3,7 +3,8 @@
 Ten collection modules. Each one has an osquery query pack, a processor and a
 model, and each contributes one object to the payload. Run one with
 `--run-module <id>`, several with `--run-modules a,b,c`, or all of them by
-running the agent with no module filter.
+running the agent with no module filter. In releases up to 2026.12.12.0705 an unfiltered run leaves
+out `identity`.
 
 | Id | Collects | Query pack |
 |---|---|---|
