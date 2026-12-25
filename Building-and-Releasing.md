@@ -135,9 +135,10 @@ installs it without scheduled tasks.
 The NUPKG's `postinstall.ps1` is regenerated each build from
 `postinstall.clean.ps1` with `build/resources/install-tasks.ps1` inlined.
 
-The ZIP is the NUPKG payload plus an `install.bat`. Run as `install.bat <api-url>` from an elevated
-prompt, it copies the files and runs `managedreportsrunner.exe install --api-url`. It registers no
-scheduled tasks.
+The ZIP is the NUPKG payload plus an `install.bat`, the MSI's preinstall and postinstall scripts
+and the settings files the postinstall expects. Run as `install.bat <api-url>` from an elevated
+prompt, it runs the preinstall, copies the files, runs the postinstall, which registers the
+scheduled tasks and restricts the data folder, and then saves the API URL.
 
 ## CI
 

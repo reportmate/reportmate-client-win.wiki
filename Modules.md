@@ -1117,6 +1117,11 @@ uninstall registry key for the installed version.
   `Installed`, `Pending`, `Warning`, `Error` or `Removed` for filtering. An
   install loop and a not-installed item both map to `Warning`, whatever status
   Cimian reports for a looping item.
+- Each item carries `statusReason`, `statusReasonCode` and `detectionMethod` when `items.json` has
+  them. `latestVersion` is the item's `latest_version`, falling back to the attempt history and then
+  the installed version; with no version pair to compare, the status comes from `current_status`.
+  An item that cannot be read is skipped on its own. Releases up to 2026.12.12.0705 send none of the
+  three reason fields and can report an old attempt's version as `latestVersion`.
 - A Cimian warning verdict survives the run that produced it: an item Cimian
   marked Warning (a postinstall warning, or a LoopGuard suppression) keeps
   `mappedStatus` `Warning` and its `lastWarning` text even when its install

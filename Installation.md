@@ -27,8 +27,9 @@ carries the same set:
 | `ReportMate-<version>.zip` | The NUPKG payload plus an `install.bat`, for manual deployment and testing |
 
 To install from the ZIP, extract it and run `install.bat <api-url>` from an elevated prompt. It
-copies the files and saves the settings but registers no scheduled tasks, so use the MSI for a
-managed device. In releases up to 2026.12.12.0705 the ZIP's `install.bat` does not work.
+runs the MSI's preinstall and postinstall scripts, so it registers the same scheduled tasks and
+restricts the data folder the same way, and saves the API URL. Running it over an install stops the
+running client first. In releases up to 2026.12.12.0705 the ZIP's `install.bat` does not work.
 
 GitHub releases are built **unsigned**. Sign the binaries and the installer
 with your own code-signing certificate before distributing them; the release
